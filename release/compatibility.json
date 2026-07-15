@@ -3,7 +3,8 @@
   "plugin_version": "0.1.0",
   "verified_upstream": {
     "repository": "NousResearch/hermes-agent",
-    "commit": "569b912d7d0931c7256e9f5fb326609e9deda377"
+    "release": "v2026.7.7.2",
+    "commit": "9de9c25f620ff7f1ce0fd5457d596052d5159596"
   },
   "required_public_interfaces": [
     "transform_tool_result hook",
@@ -30,9 +31,9 @@
   },
   "capabilities": {
     "text_budget": "plugin_complete",
-    "multimodal_passthrough": "plugin_complete",
+    "multimodal_passthrough": "images_preserved_text_budgeted",
     "cross_wrapper_root_count": "plugin_complete",
-    "ordinary_repeat_policy": "delegated_to_native_hermes",
+    "ordinary_repeat_policy": "plugin_emits_generic_halt_request_on_fourth_same_root",
     "non_retryable_halt_request": "plugin_emits_generic_hermes_tool_guardrail_request_v1",
     "non_retryable_actual_halt": "fork_complete_official_pr_open"
   },
@@ -45,6 +46,5 @@
       "run_agent.py"
     ]
   },
-  "known_core_seam": "generic transform_tool_result -> agent/tool_guardrails.py:ToolCallGuardrailController.after_call; run_agent.py renders requested halts without repeated-attempt wording",
-  "runtime_deployed": false
+  "known_core_seam": "generic transform_tool_result -> agent/tool_guardrails.py:ToolCallGuardrailController.after_call; run_agent.py distinguishes first non-retryable blockers from repeated same-root halts"
 }

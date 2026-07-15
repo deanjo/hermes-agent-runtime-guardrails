@@ -2,10 +2,10 @@
   "schema": "hermes.runtime_guardrails.plugin-files/v1",
   "plugin": "runtime-guardrails",
   "version": "0.1.0",
-  "verified_upstream_commit": "569b912d7d0931c7256e9f5fb326609e9deda377",
+  "verified_upstream_commit": "9de9c25f620ff7f1ce0fd5457d596052d5159596",
   "files": {
     "LICENSE": "86600bbde336566520c472ef38bea77d37883b01baa144e4b0c3868670fc8630",
-    "README.md": "a021211f19c6b6d5ce4145e5effddd28dbb766e40a0949a25aa3471895f4bf8f",
+    "README.md": "007296c6a6e8544f8daeabefb3a9e7e0a68b0f8063a86a94c4a983b707627119",
     "__init__.py": "450b92d3a68c66673eac76c3906b8d6f37f0361093b8035b9cab90a5a40a56dd",
     "hermes_runtime_guardrails/__init__.py": "0d264c658ef61fed0aedf2b59ac5ec9bc645c62c5876d0bbf7110bbab4e8b6a0",
     "hermes_runtime_guardrails/budget.py": "0ce9e085aa1e481c397c5c54cf0e889dd42185a65c24ad0e4e631e8b8a33c076",
@@ -14,6 +14,6 @@
     "hermes_runtime_guardrails/plugin.py": "73fd7e66e66fc427914c8fce6e9bf67ee631c8c482abac5a01b70fa7f1c1192e",
     "hermes_runtime_guardrails/protocol.py": "34f5e661f48a72d6f1ddd18368afb90a41f7437082c699ee04b4d1b5a93ae30b",
     "plugin.yaml": "3cd735466f45afdc488cde9b6ab451bc82031458ab387dbedc887ee569066b36",
-    "release/compatibility.json": "feabfc22bb90694b0ebc898081c914f92ed1c9ea1da7cf8756a4d36754d52b5c"
+    "release/compatibility.json": "95f3bad31bd6db95a3d5f690a3cb86c353bcd3d6a70bc2bce3f1de5a94323664"
   }
 }

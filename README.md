@@ -65,7 +65,7 @@
 
 通用 consumer（消费方）只接受 `schema="hermes.tool_guardrail.request/v1"` 且 `action="halt"`；错误 schema、未知 action、缺少 `code/message/tool_name/count` 都必须忽略。插件自身的幂等识别还会核对 marker、`failure/native_guardrail/result/error` 及 request 一致性；仅碰巧带同名 `version` 的业务 JSON 不会绕过预算。纯函数入口是 `hermes_runtime_guardrails.protocol.parse_halt_request()`。
 
-当前官方提交 `569b912d7d0931c7256e9f5fb326609e9deda377` 尚不解析这个 request；fork `dd45532f...` 已用通用 controller seam（接缝：两部分连接点）消费 request，使首次不可重试错误或第 4 次普通同根失败都能在下一次模型调用前停止。该 fork 现有用户文案原本只面向不可重试错误，发布前还要适配普通重复停止的真实原因。core 只识别通用 schema，不读取本插件私有外层版本；在官方 PR #64895 合并前，发布清单必须同时固定兼容的 fork SHA，不能只装插件就声称“Hermes 已停止”。
+当前生产基线是官方 Release `v2026.7.7.2@9de9c25f620ff7f1ce0fd5457d596052d5159596`，它尚不解析这个 request；fork `dd45532f...` 已用通用 controller seam（接缝：两部分连接点）消费 request，使首次不可重试错误或第 4 次普通同根失败都能在下一次模型调用前停止。core 只识别通用 schema，不读取本插件私有外层版本；在官方 PR #64895 合并前，发布清单必须同时固定兼容的 Release fork SHA，不能只装插件就声称“Hermes 已停止”。
 
 ## 正常安装流程
 
