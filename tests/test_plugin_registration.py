@@ -57,6 +57,30 @@ class PluginRegistrationTests(unittest.TestCase):
         )
         self.assertEqual(json.loads(transformed)["guardrail_request"]["action"], "halt")
 
+    def test_registered_transform_mutates_multimodal_text_in_place_and_returns_none(self) -> None:
+        from hermes_runtime_guardrails.plugin import register
+
+        context = FakeContext()
+        register(context)
+        source = {
+            "_multimodal": True,
+            "content": [
+                {"type": "text", "text": "x" * 30000},
+                {"type": "input_image", "image_url": "data:image/png;base64,AA=="},
+            ],
+        }
+        image_part = source["content"][1]
+
+        replacement = context.hooks["transform_tool_result"](
+            tool_name="vision",
+            result=source,
+        )
+
+        self.assertIsNone(replacement)
+        self.assertIs(source["content"][1], image_part)
+        self.assertLessEqual(len(source["content"][0]["text"].encode("utf-8")), 8192)
+        self.assertLessEqual(len(source["content"][0]["text"].splitlines()), 200)
+
 
 if __name__ == "__main__":
     unittest.main()

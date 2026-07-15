@@ -48,18 +48,64 @@ class BudgetTests(unittest.TestCase):
         self.assertTrue(outcome.value["_runtime_guardrails"]["truncated"])
         self.assert_bounded(outcome.value)
 
-    def test_multimodal_result_is_same_object_and_unchanged(self) -> None:
+    def test_multimodal_text_is_bounded_in_place_and_all_image_parts_are_byte_exact(self) -> None:
         source = {
             "_multimodal": True,
             "content": [
                 {"type": "text", "text": "x" * 30000},
+                {"type": "image", "source": {"type": "base64", "data": "AA=="}},
+                {
+                    "type": "text",
+                    "text": "\n".join(f"line-{index}" for index in range(500)),
+                },
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
+                {"type": "input_image", "image_url": "data:image/jpeg;base64,BB=="},
+            ],
+        }
+        image_parts = [
+            part for part in source["content"] if part["type"] in {"image", "image_url", "input_image"}
+        ]
+        image_bytes_before = [
+            json.dumps(part, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            for part in image_parts
+        ]
+
+        outcome = enforce_budget(source)
+
+        self.assertIs(outcome.value, source)
+        self.assertTrue(outcome.changed)
+        self.assertTrue(outcome.multimodal)
+        text = "\n".join(
+            part["text"]
+            for part in source["content"]
+            if part.get("type") == "text" and part.get("text")
+        )
+        self.assertLessEqual(utf8_bytes(text), MAX_OUTPUT_BYTES)
+        self.assertLessEqual(text_lines(text), MAX_OUTPUT_LINES)
+        image_bytes_after = [
+            json.dumps(part, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            for part in image_parts
+        ]
+        self.assertEqual(image_bytes_after, image_bytes_before)
+
+    def test_small_multimodal_result_is_unchanged_and_idempotent(self) -> None:
+        source = {
+            "_multimodal": True,
+            "content": [
+                {"type": "text", "text": "small"},
                 {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
             ],
         }
-        outcome = enforce_budget(source)
-        self.assertIs(outcome.value, source)
-        self.assertFalse(outcome.changed)
-        self.assertTrue(outcome.multimodal)
+        before = compact_json(source)
+
+        first = enforce_budget(source)
+        second = enforce_budget(source)
+
+        self.assertIs(first.value, source)
+        self.assertIs(second.value, source)
+        self.assertFalse(first.changed)
+        self.assertFalse(second.changed)
+        self.assertEqual(compact_json(source), before)
 
     def test_nested_image_type_in_business_json_is_not_multimodal(self) -> None:
         source = {

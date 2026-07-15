@@ -12,6 +12,7 @@ from .failures import FailureAnalysis
 ENVELOPE_VERSION = "hermes.runtime_guardrails/v1"
 GUARDRAIL_REQUEST_SCHEMA = "hermes.tool_guardrail.request/v1"
 ENVELOPE_MARKER_KEY = "_runtime_guardrails_envelope"
+ORDINARY_FAILURE_HALT_AFTER = 4
 
 
 def _short_message(message: str, *, max_bytes: int = 512) -> str:
@@ -93,7 +94,10 @@ def build_failure_envelope(
             "consumer": "Hermes ToolCallGuardrailController.after_call",
         },
     }
-    if failure.requests_halt:
+    requests_halt = failure.requests_halt or (
+        failure.retryable and count >= ORDINARY_FAILURE_HALT_AFTER
+    )
+    if requests_halt:
         envelope["guardrail_request"] = {
             "schema": GUARDRAIL_REQUEST_SCHEMA,
             "action": "halt",

@@ -25,9 +25,14 @@ class RuntimeGuardrailsEngine:
         turn_id: str = "",
         **_: Any,
     ) -> Optional[str]:
-        """Return a replacement string, or ``None`` to preserve the result."""
+        """Return a replacement string, or ``None`` to preserve the result.
+
+        Official multimodal mappings are budgeted in place and still return
+        ``None`` so Hermes retains the structured image-bearing result.
+        """
 
         if is_multimodal(result):
+            enforce_budget(result)
             return None
         if parse_envelope(result) is not None:
             return result if isinstance(result, str) else compact_json(result)

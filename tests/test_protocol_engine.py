@@ -39,6 +39,23 @@ class ProtocolAndEngineTests(unittest.TestCase):
         self.assertTrue(request["first_seen"])
         self.assertTrue(request["consumer_required"])
 
+    def test_first_401_and_403_emit_halt_requests(self) -> None:
+        cases = (
+            ('{"status_code":401,"message":"rejected"}', "unauthorized"),
+            ('{"status":403,"message":"forbidden"}', "forbidden"),
+        )
+        for result, expected_code in cases:
+            with self.subTest(expected_code=expected_code):
+                transformed = RuntimeGuardrailsEngine(FailureTracker()).transform_tool_result(
+                    tool_name="terminal",
+                    result=result,
+                    turn_id="turn-auth",
+                    tool_call_id=f"call-{expected_code}",
+                )
+                request = parse_halt_request(transformed)
+                self.assertEqual(request["code"], expected_code)
+                self.assertEqual(request["count"], 1)
+
     def test_ordinary_failure_delegates_repeat_policy_without_halt_request(self) -> None:
         transformed = self.engine.transform_tool_result(
             tool_name="terminal",
@@ -53,23 +70,27 @@ class ProtocolAndEngineTests(unittest.TestCase):
         self.assertEqual(envelope["native_guardrail"]["ordinary_repeats"], "delegated")
         self.assertIn("error", envelope)
 
-    def test_cross_wrapper_count_is_visible_in_second_envelope(self) -> None:
-        first = self.engine.transform_tool_result(
-            tool_name="terminal",
-            args={"environment": "uat"},
-            result='{"error_code":"NO_READY_POD","message":"none"}',
-            turn_id="turn-1",
-            tool_call_id="call-1",
-        )
-        second = self.engine.transform_tool_result(
-            tool_name="execute_code",
-            args={"environment": "uat"},
-            result='{"error_code":"NO_READY_POD","message":"none"}',
-            turn_id="turn-1",
-            tool_call_id="call-2",
-        )
-        self.assertEqual(json.loads(first)["failure"]["count"], 1)
-        self.assertEqual(json.loads(second)["failure"]["count"], 2)
+    def test_cross_wrapper_retryable_root_requests_halt_only_on_fourth_failure(self) -> None:
+        transformed = [
+            self.engine.transform_tool_result(
+                tool_name=tool_name,
+                args={"environment": "uat"},
+                result='{"error_code":"NO_READY_POD","message":"none"}',
+                turn_id="turn-1",
+                tool_call_id=f"call-{index}",
+            )
+            for index, tool_name in enumerate(
+                ("terminal", "execute_code", "terminal", "execute_code"),
+                start=1,
+            )
+        ]
+        envelopes = [json.loads(value) for value in transformed]
+        self.assertEqual([envelope["failure"]["count"] for envelope in envelopes], [1, 2, 3, 4])
+        self.assertEqual([parse_halt_request(value) for value in transformed[:3]], [None, None, None])
+        fourth_request = parse_halt_request(transformed[3])
+        self.assertEqual(fourth_request["action"], "halt")
+        self.assertEqual(fourth_request["count"], 4)
+        self.assertEqual(fourth_request["tool_name"], "execute_code")
 
     def test_large_successful_text_is_bounded(self) -> None:
         transformed = self.engine.transform_tool_result(tool_name="terminal", result="青" * 5000)
@@ -88,7 +109,7 @@ class ProtocolAndEngineTests(unittest.TestCase):
         self.assertLessEqual(text_lines(transformed), MAX_OUTPUT_LINES)
         self.assertIsNotNone(parse_halt_request(transformed))
 
-    def test_multimodal_result_is_left_to_the_official_passthrough_path(self) -> None:
+    def test_multimodal_result_is_bounded_in_place_and_left_on_official_path(self) -> None:
         original = {
             "_multimodal": True,
             "content": [
@@ -96,10 +117,14 @@ class ProtocolAndEngineTests(unittest.TestCase):
                 {"type": "image", "source": {"data": "AA=="}},
             ],
         }
+        image_part = original["content"][1]
         replacement = self.engine.transform_tool_result(tool_name="vision", result=original)
         final_result = replacement if isinstance(replacement, str) else original
         self.assertIsNone(replacement)
         self.assertIs(final_result, original)
+        self.assertIs(original["content"][1], image_part)
+        self.assertLessEqual(utf8_bytes(original["content"][0]["text"]), MAX_OUTPUT_BYTES)
+        self.assertLessEqual(text_lines(original["content"][0]["text"]), MAX_OUTPUT_LINES)
 
     def test_normal_result_is_not_a_halt_request(self) -> None:
         self.assertIsNone(self.engine.transform_tool_result(tool_name="terminal", result='{"ok":true}'))

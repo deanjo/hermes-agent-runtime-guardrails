@@ -1,9 +1,8 @@
 """Deterministic budgets for textual and structured tool results.
 
-Multimodal results are deliberately outside this budget.  Hermes uses a
-``{"_multimodal": true, "content": [...]}`` result for media-bearing tool
-calls; changing any part of that object can break the provider-specific
-serialization that runs later in the agent loop.
+Hermes multimodal envelopes stay as the same mapping object so the official
+provider-specific image path remains intact.  Only ``type=text`` content is
+bounded in place; image and other non-text parts are never rewritten.
 """
 
 from __future__ import annotations
@@ -66,6 +65,58 @@ def is_multimodal(value: Any) -> bool:
         isinstance(value, dict)
         and value.get("_multimodal") is True
         and isinstance(value.get("content"), list)
+    )
+
+
+def _multimodal_text_parts(value: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        part
+        for part in value["content"]
+        if isinstance(part, dict)
+        and part.get("type") == "text"
+        and isinstance(part.get("text"), str)
+    ]
+
+
+def _enforce_multimodal_text_budget(
+    value: dict[str, Any],
+    *,
+    max_bytes: int,
+    max_lines: int,
+) -> BudgetResult:
+    """Bound aggregate text parts in place while preserving the envelope."""
+
+    text_parts = _multimodal_text_parts(value)
+    nonempty_text = [part["text"] for part in text_parts if part["text"]]
+    combined = "\n".join(nonempty_text)
+    original_bytes = utf8_bytes(combined)
+    original_lines = text_lines(combined)
+    if original_bytes <= max_bytes and original_lines <= max_lines:
+        return BudgetResult(
+            value,
+            False,
+            False,
+            True,
+            original_bytes,
+            original_lines,
+            original_bytes,
+            original_lines,
+        )
+
+    bounded = truncate_text(combined, max_bytes=max_bytes, max_lines=max_lines)
+    if text_parts:
+        text_parts[0]["text"] = bounded
+        for part in text_parts[1:]:
+            part["text"] = ""
+    return BudgetResult(
+        value,
+        True,
+        False,
+        True,
+        original_bytes,
+        original_lines,
+        utf8_bytes(bounded),
+        text_lines(bounded),
     )
 
 
@@ -159,7 +210,11 @@ def enforce_budget(
         raise ValueError("max_bytes and max_lines must be positive")
 
     if is_multimodal(value):
-        return BudgetResult(value, False, False, True, None, None, None, None)
+        return _enforce_multimodal_text_budget(
+            value,
+            max_bytes=max_bytes,
+            max_lines=max_lines,
+        )
 
     if isinstance(value, str):
         original_bytes = utf8_bytes(value)
