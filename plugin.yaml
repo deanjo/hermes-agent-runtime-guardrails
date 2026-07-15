@@ -1,0 +1,14 @@
+{
+  "name": "runtime-guardrails",
+  "version": "0.1.0",
+  "description": "Bound textual tool results, preserve multimodal results, normalize cross-wrapper failures, and emit versioned halt requests for non-retryable authentication failures.",
+  "author": "deanjo",
+  "kind": "standalone",
+  "requires_env": [],
+  "provides_tools": [],
+  "provides_hooks": [
+    "transform_tool_result",
+    "on_session_start",
+    "on_session_end"
+  ]
+}

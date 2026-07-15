@@ -1,0 +1,50 @@
+{
+  "schema": "hermes.runtime_guardrails.compatibility/v1",
+  "plugin_version": "0.1.0",
+  "verified_upstream": {
+    "repository": "NousResearch/hermes-agent",
+    "release": "v2026.7.7.2",
+    "commit": "9de9c25f620ff7f1ce0fd5457d596052d5159596"
+  },
+  "required_public_interfaces": [
+    "transform_tool_result hook",
+    "on_session_start hook",
+    "on_session_end hook"
+  ],
+  "official_result_shapes": {
+    "multimodal": "agent/tool_dispatch_helpers.py:248-259; top-level dict + _multimodal is true + content list",
+    "terminal": "tools/terminal_tool.py:2773-2818; output string + exit_code + error",
+    "execute_code": "tools/code_execution_tool.py:1509-1541; status + output string + error"
+  },
+  "generic_guardrail_request": {
+    "schema": "hermes.tool_guardrail.request/v1",
+    "transport": "transform_tool_result JSON envelope",
+    "consumer_must_ignore": [
+      "wrong schema",
+      "unknown action",
+      "missing required fields"
+    ],
+    "consumer_must_not_depend_on": [
+      "runtime-guardrails plugin name",
+      "hermes.runtime_guardrails/v1 outer envelope"
+    ]
+  },
+  "capabilities": {
+    "text_budget": "plugin_complete",
+    "multimodal_passthrough": "images_preserved_text_budgeted",
+    "cross_wrapper_root_count": "plugin_complete",
+    "ordinary_repeat_policy": "plugin_emits_generic_halt_request_on_fourth_same_root",
+    "non_retryable_halt_request": "plugin_emits_generic_hermes_tool_guardrail_request_v1",
+    "non_retryable_actual_halt": "fork_complete_official_pr_open"
+  },
+  "core_consumer": {
+    "fork_commit": "dd45532f563e72adcf0f605ff11ea441187232fc",
+    "official_pr": "https://github.com/NousResearch/hermes-agent/pull/64895",
+    "official_status": "open_not_merged",
+    "production_files": [
+      "agent/tool_guardrails.py",
+      "run_agent.py"
+    ]
+  },
+  "known_core_seam": "generic transform_tool_result -> agent/tool_guardrails.py:ToolCallGuardrailController.after_call; run_agent.py distinguishes first non-retryable blockers from repeated same-root halts"
+}
